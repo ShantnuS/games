@@ -175,6 +175,59 @@
             box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
         }
 
+        /* Filters */
+        .filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.6rem;
+            align-items: center;
+        }
+
+        .filters input,
+        .filters button {
+            padding: 0.6rem 1.1rem;
+            border-radius: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            background: rgba(255, 255, 255, 0.07);
+            color: #ffffff;
+            font-size: 0.95rem;
+        }
+
+        .filters input {
+            flex: 1 1 200px;
+            min-width: 0;
+        }
+
+        .filters input::placeholder {
+            color: #b5b5c8;
+        }
+
+        .filters button {
+            cursor: pointer;
+        }
+
+        .filters button[aria-pressed="true"],
+        .filters #random-game {
+            background: linear-gradient(135deg, #6e48aa, #9e5594);
+            border-color: transparent;
+            font-weight: bold;
+        }
+
+        .filters :focus-visible,
+        .play-button:focus-visible {
+            outline: 3px solid #9fd0ff;
+            outline-offset: 2px;
+        }
+
+        .no-games {
+            margin-top: 2rem;
+            color: #cccccc;
+        }
+
+        .game-card[hidden] {
+            display: none;
+        }
+
         /* Footer */
         footer {
             text-align: center;
@@ -224,6 +277,11 @@
     </header>
 
     <main class="container">
+        <div class="filters" id="filters">
+            <input id="search" type="search" placeholder="Search games" aria-label="Search games">
+            <button id="random-game" type="button">Pick one for me</button>
+        </div>
+        <p class="no-games" id="no-games" hidden>No games match that search.</p>
         <div class="games-grid" id="games-grid">
             <!-- Game cards will be dynamically generated here -->
         </div>
@@ -233,6 +291,7 @@
         <p>All games are created for fun. Feel free to look at the source code here: <a href="https://github.com/ShantnuS/games">GitHub</a></p>
     </footer>
 
+    <script src="shared/games.js"></script>
     <script>
         // Create animated background elements
         document.addEventListener('DOMContentLoaded', function() {
@@ -289,7 +348,14 @@
                         'Responsive ball physics'
                     ]
                 }
-            ];
+            ].map(game => ({ ...game, group: 'Classic' }));
+
+            // The 3D games come first, and use a real screenshot instead of a drawn preview
+            games.unshift(...window.GAMES_3D.map(game => ({
+                ...game,
+                path: `${game.id}/index.html`,
+                image: `${game.id}/thumb.jpg`
+            })));
             
             // Generate game cards
             const gamesGrid = document.getElementById('games-grid');
@@ -301,18 +367,19 @@
                     window.location.href = game.path;
                 };
                 
-                // Create a canvas to generate a screenshot-like preview
-                const canvas = document.createElement('canvas');
-                canvas.width = 300;
-                canvas.height = 200;
-                const ctx = canvas.getContext('2d');
-                
-                // Generate a unique visual for each game
-                generateGamePreview(ctx, game.id);
+                let image = game.image;
+                if (!image) {
+                    // Create a canvas to generate a screenshot-like preview
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 300;
+                    canvas.height = 200;
+                    generateGamePreview(canvas.getContext('2d'), game.id);
+                    image = canvas.toDataURL();
+                }
                 
                 gameCard.innerHTML = `
                     <div class="game-img-container">
-                        <img class="game-img" src="${canvas.toDataURL()}" alt="${game.title}">
+                        <img class="game-img" src="${image}" alt="${game.title}" loading="lazy">
                         <div class="game-overlay"></div>
                     </div>
                     <div class="game-info">
@@ -322,8 +389,47 @@
                     </div>
                 `;
                 
+                game.card = gameCard;
                 gamesGrid.appendChild(gameCard);
             });
+            
+            // Search, category buttons and random pick
+            const filters = document.getElementById('filters');
+            const search = document.getElementById('search');
+            const randomButton = document.getElementById('random-game');
+            let group = 'All';
+            
+            function applyFilter() {
+                const words = search.value.toLowerCase().trim();
+                let shown = 0;
+                games.forEach(game => {
+                    const match = (group === 'All' || game.group === group) &&
+                        `${game.title} ${game.description} ${game.group}`.toLowerCase().includes(words);
+                    game.card.hidden = !match;
+                    if (match) shown++;
+                });
+                document.getElementById('no-games').hidden = shown > 0;
+            }
+            
+            ['All', ...new Set(games.map(game => game.group))].forEach(name => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.textContent = name;
+                button.setAttribute('aria-pressed', name === group);
+                button.onclick = function() {
+                    group = name;
+                    filters.querySelectorAll('[aria-pressed]').forEach(b => b.setAttribute('aria-pressed', b === button));
+                    applyFilter();
+                };
+                filters.insertBefore(button, randomButton);
+            });
+            
+            search.oninput = applyFilter;
+            randomButton.onclick = function() {
+                const choices = games.filter(game => !game.card.hidden);
+                const pick = (choices.length ? choices : games)[Math.floor(Math.random() * (choices.length || games.length))];
+                window.location.href = pick.path;
+            };
             
             // Function to generate game preview images
             function generateGamePreview(ctx, gameId) {
