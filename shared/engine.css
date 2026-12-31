@@ -1,0 +1,43 @@
+/* Shared look for the 3D games. Each game sets --accent through the engine. */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; overflow: hidden; background: #0f0f1e; color: #fff;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+canvas.stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+.hud { position: fixed; top: 16px; left: 16px; right: 16px; display: flex; gap: 10px; align-items: flex-start; pointer-events: none; z-index: 5; flex-wrap: wrap; }
+.hud a, .hud button { pointer-events: auto; }
+.chip { background: rgba(10, 12, 28, .55); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, .14);
+    border-radius: 12px; padding: 7px 14px; min-height: 40px; display: flex; gap: 8px; align-items: center; font-size: 14px; color: #fff; }
+.chip b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.chip span { opacity: .75; }
+a.chip, button.chip { text-decoration: none; cursor: pointer; font: inherit; font-size: 14px; }
+a.chip:hover, button.chip:hover { background: rgba(60, 66, 110, .75); }
+.hud .gap { flex: 1; }
+.toast { position: fixed; top: 21%; left: 50%; transform: translate(-50%, -8px); font-size: clamp(20px, 3.2vw, 34px); font-weight: 700;
+    text-align: center; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; z-index: 4; text-shadow: 0 2px 14px rgba(0, 0, 0, .75); width: 90%; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); }
+.hint { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); font-size: 14px; background: rgba(10, 12, 28, .55);
+    border-radius: 12px; padding: 8px 16px; pointer-events: none; z-index: 4; text-align: center; max-width: 92vw; }
+.hint:empty { display: none; }
+.panel { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 10; padding: 20px;
+    background: radial-gradient(circle, rgba(8, 9, 22, .28), rgba(8, 9, 22, .68)); }
+.panel.off { display: none; }
+.card { width: min(480px, 100%); max-height: 94vh; overflow: auto; background: rgba(14, 16, 36, .84); backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, .16);
+    border-radius: 20px; padding: 30px 32px; text-align: center; box-shadow: 0 24px 70px rgba(0, 0, 0, .5); }
+.card h1 { font-size: 36px; line-height: 1.1; margin-bottom: 10px; color: var(--accent); }
+.card p { line-height: 1.5; opacity: .92; margin-bottom: 16px; font-size: 16px; }
+.card table { margin: 0 auto 20px; font-size: 14px; border-spacing: 10px 6px; text-align: left; }
+.card td:first-child { text-align: right; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.card .big { font-size: 46px; font-weight: 800; margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
+.card button { font: inherit; font-weight: 700; font-size: 17px; border: 0; border-radius: 30px; padding: 12px 34px; cursor: pointer; background: var(--accent); color: #10121f; }
+.card button:hover { filter: brightness(1.12); }
+.card button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.pad { position: fixed; bottom: 22px; z-index: 6; display: none; user-select: none; -webkit-user-select: none; touch-action: none; }
+.touch .pad { display: flex; }
+.touch .hint { bottom: 164px; }
+.hint.top { bottom: auto; top: 70px; }
+.stick { left: 22px; width: 126px; height: 126px; border-radius: 50%; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .25); }
+.stick i { position: absolute; left: 38px; top: 38px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255, 255, 255, .5); }
+.btns { right: 22px; gap: 12px; align-items: flex-end; }
+.btns div { min-width: 72px; height: 72px; padding: 0 10px; border-radius: 36px; background: rgba(255, 255, 255, .18); border: 1px solid rgba(255, 255, 255, .3);
+    display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; }
+@media (max-width: 600px) { .touch .hint.top { bottom: auto; top: 134px; } .btns { flex-wrap: wrap; justify-content: flex-end; max-width: 170px; } .chip { padding: 5px 10px; min-height: 34px; } .chip b { font-size: 15px; } .card { padding: 22px 20px; } .card h1 { font-size: 28px; } }

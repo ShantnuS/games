@@ -1,0 +1,35 @@
+// Drop planets in a jar. Two of a kind merge into the next size up. Simple 2D circle physics, drawn in 3D.
+const s = {}, W = 4.4, TOP = 9.6, KINDS = [['Pebble', .34, '#b8b4c4'], ['Moon', .48, '#e8e4d4'], ['Mercury', .64, '#c98f62'], ['Mars', .82, '#e0563a'], ['Venus', 1.02, '#f0b84e'], ['Earth', 1.24, '#3f8fe8'], ['Neptune', 1.48, '#4a5cf0'], ['Saturn', 1.74, '#ecd28c'], ['Jupiter', 2.05, '#dc9468'], ['Sun', 2.4, '#ffcf3a']];
+const texCache = {};
+function skin(k) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'), base = new THREE.Color(KINDS[k][2]), rnd = g.seeded(k * 99 + 5), tone = l => '#' + base.clone().offsetHSL(0, 0, l).getHexString(); x.fillStyle = tone(0); x.fillRect(0, 0, 256, 128);
+    if (k === 7 || k === 8 || k === 6 || k === 4) for (let y = 0; y < 128;) { const h = 4 + rnd() * 14; x.fillStyle = tone((rnd() - .5) * .22); x.fillRect(0, y, 256, h); y += h; } else if (k === 5) { x.fillStyle = '#56b85e'; for (let i = 0; i < 26; i++) { x.beginPath(); x.ellipse(rnd() * 256, 20 + rnd() * 88, 8 + rnd() * 24, 5 + rnd() * 14, rnd() * 3, 0, 7); x.fill(); } x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 12); x.fillRect(0, 116, 256, 12); } else for (let i = 0; i < 40; i++) { x.fillStyle = tone((rnd() - .6) * .25); x.beginPath(); x.arc(rnd() * 256, rnd() * 128, 2 + rnd() * 10, 0, 7); x.fill(); }
+    if (k === 8) { x.fillStyle = '#b8452e'; x.beginPath(); x.ellipse(120, 82, 20, 10, 0, 0, 7); x.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function body(k) { const [, r, c] = KINDS[k], m = g.group(), ball = g.mesh(new THREE.SphereGeometry(r, 36, 24), new THREE.MeshStandardMaterial({ map: skin(k), roughness: .65, emissive: k === 9 ? '#ff9d1a' : 0, emissiveIntensity: k === 9 ? .8 : 0 })); ball.castShadow = true; m.add(ball); if (k === 7) { const q = g.ring(r * 1.18, r * .09, '#c9b184'); q.rotation.x = 1.25; q.scale.z = .4; m.add(q); } [-1, 1].forEach(e => { m.add(g.ball(r * .13, '#1b1626', { at: [e * r * .3, r * .1, r * .93], cast: false, rough: .2 })); m.add(g.ball(r * .045, '#fff', { at: [e * r * .3 + r * .04, r * .15, r * 1.03], cast: false, glow: .5 })); }); m.add(g.ring(r * .12, r * .03, '#1b1626', { arc: Math.PI, at: [0, -r * .05, r * .985], rot: [0, 0, Math.PI], cast: false })); return g.add(m); }
+const next = () => g.pickOne([0, 0, 1, 1, 2, 2, 3, 4]);
+function hold() { s.k = s.nk; s.nk = next(); if (s.held) g.remove(s.held); s.held = body(s.k); if (s.pre) g.remove(s.pre); s.pre = body(s.nk); s.pre.position.set(7.6, 7.6, 0); s.pre.scale.setScalar(.8 / KINDS[s.nk][1]); }
+function drop() { if (s.cool > 0) return; const r = KINDS[s.k][1]; s.balls.push({ k: s.k, r, x: g.clamp(s.x, -W + r, W - r) + g.rand(-.01, .01), y: TOP + 1.3, vx: 0, vy: -2, a: 0, w: 0, age: 0, m: s.held }); s.held = null; s.cool = .5; g.sfx('move', -s.k); hold(); s.held.visible = false; }
+function physics(dt) {
+    const B = s.balls; for (const b of B) { b.vy -= 26 * dt; b.px = b.x; b.py = b.y; b.x += b.vx * dt; b.y += b.vy * dt; b.age += dt; }
+    for (let n = 0; n < 8; n++) { for (const b of B) { if (b.x < -W + b.r) b.x = -W + b.r; if (b.x > W - b.r) b.x = W - b.r; if (b.y < b.r) b.y = b.r; }
+        for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const a = B[i], b = B[j]; if (a.dead || b.dead) continue; const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || .001, m = a.r + b.r; if (d >= m) continue; if (a.k === b.k && a.k < 9) { merge(a, b); continue; } const wa = b.r ** 2 / (a.r ** 2 + b.r ** 2), o = (m - d) * .9, nx = dx / d, ny = dy / d; a.x -= nx * o * wa; a.y -= ny * o * wa; b.x += nx * o * (1 - wa); b.y += ny * o * (1 - wa); } }
+    s.balls = B.filter(b => !b.dead).concat(s.fresh); s.fresh = []; for (const b of s.balls) { if (b.px === undefined) { b.px = b.x; b.py = b.y; } b.vx = g.clamp((b.x - b.px) / dt, -14, 14) * .985; b.vy = g.clamp((b.y - b.py) / dt, -18, 9) * .995; b.a -= b.vx * dt / b.r; }
+}
+function merge(a, b) { a.dead = b.dead = true; const k = a.k + 1, r = KINDS[k][1], x = g.clamp((a.x + b.x) / 2, -W + r, W - r), y = Math.max(r, (a.y + b.y) / 2); g.remove(a.m); g.remove(b.m); const m = body(k); s.fresh.push({ k, r, x, y, vx: 0, vy: 1, a: 0, age: 0, pop: .25, m }); g.score += k * (k + 1) / 2 * 2; s.top = Math.max(s.top, k); g.sfx('coin', k * 2 - 6); g.burst(g.v(x, y, 1), [KINDS[k][2], '#fff'], 10 + k * 3, { gravity: 2, speed: 3 + k }); g.shake(.03 * k); if (k === 9) { g.msg('You made a Sun!', 3); g.sfx('win'); g.score += 500; } }
+Arcade({
+    title: 'Planet Soup', about: 'Drop planets into the jar. Matching planets merge into something bigger. Work your way from a pebble to a sun.',
+    controls: [['Mouse / arrows', 'Aim'], ['Click / Space', 'Drop']], pad: ['stick', 'Space:Drop'], accent: '#ffcf6b', sky: ['#38306e', '#15112e'], bloom: .25, fov: 36, shadow: 13, sunPos: [-6, 12, 16], minAspect: 1.1,
+    start() {
+        Object.assign(s, { balls: [], fresh: [], x: 0, nk: next(), held: null, pre: null, cool: 0, danger: 0, top: 0 }); g.stars(500, 200, 1);
+        const glass = { alpha: .16, rough: .05, metal: .2, cast: false }, D = 2.6; g.add(g.box(W * 2 + .5, .3, D * 2, '#b9c6ff', { alpha: .5, rough: .1 }), 0, -.16, 0); [-1, 1].forEach(k => { g.add(g.box(.22, TOP + .2, D * 2, '#b9c6ff', glass), k * (W + .12), TOP / 2, 0); g.add(g.box(.3, .3, D * 2 + .1, '#dfe6ff', { glow: .3 }), k * (W + .12), TOP + .1, 0); }); g.add(g.box(W * 2, TOP, .15, '#8e9cf0', { ...glass, alpha: .2 }), 0, TOP / 2, -D);
+        s.line = g.add(g.box(W * 2, .05, .05, '#ff6b7a', { glow: 1, cast: false }), 0, TOP - .4, 0); s.guide = g.add(g.box(.04, TOP, .04, '#ffffff', { alpha: .25, cast: false, glow: .5 }), 0, TOP / 2, 0); g.add(g.label('next', { size: .8 }), 7.6, 9.2, 0); g.add(g.cyl(9, 10, .6, '#4b3f86'), 0, -.7, 0); hold(); g.look([0, 7.2, 23], [0, 4.9, 0]); this.update(1 / 60, 0);
+    },
+    move() { s.mouse = true; }, down() { this.aim(); drop(); }, key(c) { if (c === 'Space') drop(); },
+    aim() { const p = g.onPlane([0, 0, 1], 0); if (p) s.x = p.x; },
+    update(dt, t) {
+        const a = g.axis(); if (a.x) { s.x += a.x * 7 * dt; s.mouse = false; } else if (s.mouse && g.pointer.on) this.aim(); const r = KINDS[s.k][1]; s.x = g.clamp(s.x, -W + r, W - r); s.cool -= dt; s.held.visible = s.cool <= 0; s.held.position.set(s.x, TOP + 1.3, 0); s.guide.position.x = s.x; physics(dt / 2); physics(dt / 2);
+        let high = false; for (const b of s.balls) { b.pop = Math.max(0, (b.pop || 0) - dt); b.m.position.set(b.x, b.y, 0); b.m.rotation.z = b.a; b.m.scale.setScalar(1 + Math.sin(b.pop / .25 * Math.PI) * .18); if (b.age > 1.6 && b.y + b.r > TOP - .4) high = true; } s.danger = high ? s.danger + dt : Math.max(0, s.danger - dt * 2); s.line.material.emissiveIntensity = .6 + (s.danger ? (1 + Math.sin(t * 18)) * 2 : 0); s.pre.rotation.y = Math.sin(t) * .4;
+        g.hud({ Score: g.score, Largest: KINDS[s.top][0] }); if (s.danger > 2) { s.balls.forEach(b => g.burst(g.v(b.x, b.y, 1), KINDS[b.k][2], 5)); g.over({ title: 'The soup boiled over', text: `Largest planet: ${KINDS[s.top][0]}.` }); }
+    }
+});

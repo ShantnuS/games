@@ -1,0 +1,28 @@
+// Snake, but the board is a small planet with no edges.
+const s = {}, R = 8, GAP = .62;
+const up = (v, h) => v.clone().multiplyScalar(R + h);
+function setOn(m, p, h, f) { m.position.copy(p).multiplyScalar(R + h); const z = f || g.v(.3, .8, .5).cross(p).normalize(), x = p.clone().cross(z).normalize(); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, p, x.clone().cross(p))); }
+function free(min) { for (let i = 0; i < 300; i++) { const v = g.v().randomDirection(); if (v.distanceTo(s.p) * R > min && s.rocks.every(q => q.distanceTo(v) * R > 1.7) && s.body.every(b => b.p.distanceTo(v) * R > 1)) return v; } return g.v().randomDirection(); }
+function feed() { s.food = free(4); if (!s.apple) { s.apple = g.group(g.ball(.42, '#ff4b5c', { glow: .5, at: [0, .45, 0] }), g.cyl(.04, .05, .3, '#6b4a2f', { at: [0, .95, 0] }), g.ball(.13, '#8be36b', { at: [.13, 1, 0] }), g.glow('#ff6b7a', 5, 5, [0, 1, 0])); g.add(s.apple); } setOn(s.apple, s.food, 0); g.burst(up(s.food, .5), '#ff9aa5', 12, { speed: 3, gravity: 0 }); }
+function grow(n) { for (let i = 0; i < n; i++) { const k = s.body.length, m = g.ball(Math.max(.26, .4 - k * .002), k % 3 === 0 ? '#ffd75e' : '#38c96b', { rough: .4 }); g.add(m); m.visible = false; s.body.push({ m, p: s.p.clone() }); } }
+Arcade({
+    title: 'Planet Serpent', about: 'The old snake game on a planet small enough to bite your own tail from the other side.',
+    controls: [['Left / Right', 'Turn'], ['Space', 'Sprint']], pad: ['stick', 'Space:Sprint'], accent: '#7dee9b', sky: ['#2b2f6e', '#0c0d26'], bloom: .3, fov: 50, shadow: 12, sunPos: [10, 18, 10],
+    start() {
+        Object.assign(s, { p: g.v(0, 0, 1), f: g.v(0, 1, 0), body: [], trail: [], apple: null, len: 0, speed: 4.6, dead: false, eaten: 0 }); g.stars();
+        const geo = new THREE.IcosahedronGeometry(R, 24), pos = geo.attributes.position, col = [], v = g.v(), c = new THREE.Color(); for (let i = 0; i < pos.count; i += 3) { v.set(0, 0, 0); for (let j = 0; j < 3; j++) v.add(g.v().fromBufferAttribute(pos, i + j)); v.normalize(); const n = Math.sin(v.x * 5 + 1) + Math.sin(v.y * 6) + Math.sin(v.z * 5 + v.x * 3); c.set(n > .6 ? '#7a6ae0' : n > -.5 ? '#6558c9' : '#5049b0').offsetHSL(0, 0, g.rand(-.015, .015)); for (let j = 0; j < 3; j++) col.push(c.r, c.g, c.b); }
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.add(g.mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .9 })));
+        s.rocks = []; for (let i = 0; i < 13; i++) { let q; do q = g.v().randomDirection(); while (q.distanceTo(s.p) * R < 5 || s.rocks.some(r => r.distanceTo(q) * R < 3)); s.rocks.push(q); const k = g.group(); for (let j = 0; j < 4; j++) { const h = g.rand(.8, 2), a = j * 1.6; k.add(g.mesh(new THREE.ConeGeometry(.32, h, 5), g.hsl(.86 + g.rand(.08), .7, .65), { flat: true, glow: .15, at: [Math.cos(a) * .35, h / 2 - .1, Math.sin(a) * .35], rot: [Math.sin(a) * .3, 0, -Math.cos(a) * .3] })); } setOn(k, q, 0); g.add(k); }
+        s.head = g.group(g.ball(.48, '#2fb85d', { rough: .4 }), g.ball(.13, '#fff', { at: [.24, .3, .25] }), g.ball(.13, '#fff', { at: [-.24, .3, .25] }), g.ball(.07, '#111', { at: [.27, .34, .35] }), g.ball(.07, '#111', { at: [-.27, .34, .35] })); s.tongue = g.box(.07, .03, .4, '#ff5570', { at: [0, 0, .6] }); s.head.add(s.tongue); g.add(s.head);
+        grow(5); feed(); this.update(1 / 60, 0); g.camera.position.copy(s.p).multiplyScalar(R + 11).addScaledVector(s.f, -7); g.camera.up.copy(s.f); this.cam(0);
+    },
+    cam(dt) { const goal = s.p.clone().multiplyScalar(R + 11).addScaledVector(s.f, -7); g.camera.position.lerp(goal, dt ? 1 - Math.exp(-4 * dt) : 1); g.camera.up.lerp(s.f, dt ? 1 - Math.exp(-4 * dt) : 1).normalize(); g.camera.lookAt(s.p.clone().multiplyScalar(R * .85).addScaledVector(s.f, 1.5)); g.sun.position.copy(g.camera.position).multiplyScalar(1.3).add(g.v().crossVectors(s.p, s.f).multiplyScalar(-10)); },
+    update(dt, t) {
+        if (s.dead) return; const a = g.axis(), sprint = g.keys.Space ? 1.6 : 1, ang = -a.x * 2.9 * dt; s.f.applyAxisAngle(s.p, ang); const step = s.speed * sprint * dt / R, axis = g.v().crossVectors(s.p, s.f).normalize(); s.p.applyAxisAngle(axis, step).normalize(); s.f.applyAxisAngle(axis, step); s.f.addScaledVector(s.p, -s.f.dot(s.p)).normalize();
+        s.trail.unshift(s.p.clone()); s.dist = (s.dist || 0); let acc = 0, need = GAP, j = 0; for (let i = 1; i < s.trail.length && j < s.body.length; i++) { acc += s.trail[i].distanceTo(s.trail[i - 1]) * R; while (acc >= need && j < s.body.length) { const b = s.body[j++]; b.p.copy(s.trail[i]); b.m.visible = true; b.m.position.copy(b.p).multiplyScalar(R + .36 + Math.sin(t * 6 - j * .7) * .04); need += GAP; } } s.trail.length = Math.min(s.trail.length, Math.ceil(s.body.length * GAP / (s.speed * .005)) + 60);
+        setOn(s.head, s.p, .42, s.f); s.tongue.visible = Math.sin(t * 5) > .4; s.apple.rotateY(dt * 1.5);
+        if (s.p.distanceTo(s.food) * R < 1) { s.eaten++; g.score += 10; g.sfx('coin', s.eaten % 10); g.burst(up(s.food, .6), ['#ff4b5c', '#ffd75e'], 18, { gravity: 0 }); grow(3); s.speed = Math.min(8, s.speed + .13); feed(); }
+        const hitSelf = s.body.some((b, i) => i > 3 && b.m.visible && b.p.distanceTo(s.p) * R < .55), rock = s.rocks.some(q => q.distanceTo(s.p) * R < .98); g.hud({ Score: g.score, Length: s.body.length + 1 }); this.cam(dt);
+        if (hitSelf || rock) { s.dead = true; g.sfx('boom'); g.shake(.8); s.body.forEach((b, i) => g.after(i * .02, () => { b.m.visible = false; g.burst(b.m.position, '#38c96b', 4, { gravity: 0 }); })); g.over({ title: hitSelf ? 'You bit yourself' : 'Crystals are not food' }); }
+    }
+});
